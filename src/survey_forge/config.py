@@ -31,6 +31,9 @@ class GenerationConfig:
     navigation_anomaly_rate: float = 0.08
     gps_clustering_rate: float = 0.06
 
+    # 1.0 keeps the current issue severity. Lower values make issues subtler.
+    difficulty: float = 1.0
+
     # Fieldwork window and geography (synthetic "North District").
     fieldwork_start: str = "2026-03-02"
     fieldwork_days: int = 18
@@ -58,6 +61,8 @@ class GenerationConfig:
         _check_rate("fabricated_timing_rate", self.fabricated_timing_rate)
         _check_rate("navigation_anomaly_rate", self.navigation_anomaly_rate)
         _check_rate("gps_clustering_rate", self.gps_clustering_rate)
+        if not 0.0 < self.difficulty <= 1.0:
+            raise ValueError(f"difficulty must be in (0, 1], got {self.difficulty}")
         if not self.write_csv and not self.write_parquet:
             raise ValueError("At least one of write_csv or write_parquet must be True")
 

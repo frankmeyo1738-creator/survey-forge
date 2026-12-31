@@ -114,17 +114,19 @@ def _inject_issues(
     original_asked_time = sum(q.time_spent_sec for q in interview.asked_questions())
     overhead = max(18.0, interview.total_duration_sec - original_asked_time)
 
+    difficulty = config.difficulty
+
     if straightlining:
         apply_straightlining(interview, rng)
     if navigation:
-        apply_navigation_anomaly(interview, rng)
+        apply_navigation_anomaly(interview, rng, difficulty=difficulty)
 
     fabricated_pattern = None
     if fabricated:
-        fabricated_pattern = apply_fabricated_timing(interview, rng)
+        fabricated_pattern = apply_fabricated_timing(interview, rng, difficulty=difficulty)
 
     if speeding:
-        apply_speeding(interview, rng)
+        apply_speeding(interview, rng, difficulty=difficulty)
 
     # Keep clocks consistent after time-changing issues, unless fabricated
     # timing is meant to break that consistency.
@@ -137,10 +139,12 @@ def _inject_issues(
     elif fabricated and speeding and fabricated_pattern is not None:
         # Speeding changed item times after fabrication; restore the same
         # interview-level inconsistency using the updated item totals.
-        apply_fabricated_timing(interview, rng, pattern=fabricated_pattern)
+        apply_fabricated_timing(
+            interview, rng, pattern=fabricated_pattern, difficulty=config.difficulty
+        )
 
     if gps_clustering:
-        apply_gps_clustering(interview, enumerator, rng)
+        apply_gps_clustering(interview, enumerator, rng, difficulty=config.difficulty)
 
 
 class SurveyForge:

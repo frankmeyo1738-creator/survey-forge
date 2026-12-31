@@ -155,6 +155,69 @@ def test_zero_issue_rates_produce_clean_data():
     assert dataset.interviews["gps_lat"].std() > 0.001
 
 
+def test_default_difficulty_keeps_current_speeding_severity():
+    dataset = generate_dataset(
+        n_interviews=40,
+        seed=21,
+        speeding_rate=1.0,
+        straightlining_rate=0.0,
+        fabricated_timing_rate=0.0,
+        navigation_anomaly_rate=0.0,
+        gps_clustering_rate=0.0,
+    )
+    sped = dataset.questions[dataset.questions["is_speeding"]]
+    assert (sped["time_spent_sec"] < 2.0).all()
+    assert GenerationConfig().difficulty == 1.0
+
+
+def test_lower_difficulty_makes_speeding_and_gps_subtler():
+    hard = generate_dataset(
+        n_interviews=80,
+        seed=17,
+        difficulty=1.0,
+        speeding_rate=1.0,
+        straightlining_rate=0.0,
+        fabricated_timing_rate=0.0,
+        navigation_anomaly_rate=0.0,
+        gps_clustering_rate=1.0,
+    )
+    easy = generate_dataset(
+        n_interviews=80,
+        seed=17,
+        difficulty=0.35,
+        speeding_rate=1.0,
+        straightlining_rate=0.0,
+        fabricated_timing_rate=0.0,
+        navigation_anomaly_rate=0.0,
+        gps_clustering_rate=1.0,
+    )
+    hard_speed = hard.questions.loc[hard.questions["is_speeding"], "time_spent_sec"].mean()
+    easy_speed = easy.questions.loc[easy.questions["is_speeding"], "time_spent_sec"].mean()
+    assert easy_speed > hard_speed
+
+    hard_spread = hard.interviews.groupby("enumerator_id")[["gps_lat", "gps_lon"]].std().fillna(0.0).max().max()
+    easy_spread = easy.interviews.groupby("enumerator_id")[["gps_lat", "gps_lon"]].std().fillna(0.0).max().max()
+    assert easy_spread > hard_spread
+
+
+def test_invalid_difficulty_raises():
+    try:
+        GenerationConfig(difficulty=0.0)
+        raised = False
+    except ValueError:
+        raised = True
+    assert raised
+
+
+def test_cli_generates_sample(tmp_path: Path):
+    from survey_forge.cli import main
+
+    exit_code = main(["--output", str(tmp_path), "--n-interviews", "12", "--seed", "4"])
+    assert exit_code == 0
+    assert (tmp_path / "interviews.parquet").exists()
+    assert (tmp_path / "metadata.json").exists()
+
+
 def test_v01_config_kwargs_still_work():
     # Existing call sites that omit the new rate should keep working.
     config = GenerationConfig(

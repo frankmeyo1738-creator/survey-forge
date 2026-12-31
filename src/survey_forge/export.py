@@ -72,7 +72,7 @@ def write_metadata(
     }
     payload: Dict[str, Any] = {
         "package": "survey-forge",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "generation_parameters": config.to_dict(),
         "realized_rates": realized,
         "label_definitions": LABEL_DEFINITIONS,

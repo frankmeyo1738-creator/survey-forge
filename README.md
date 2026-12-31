@@ -41,6 +41,20 @@ That writes files to `examples/output/`. Validate the sample with:
 python examples/validate_sample.py
 ```
 
+After installing the package, the same default sample can be generated from the command line:
+
+```bash
+survey-forge --output examples/output
+```
+
+Run a simple interview-level baseline benchmark with:
+
+```bash
+python examples/baseline_benchmark.py
+```
+
+The benchmark compares a threshold rule with logistic regression and reports precision, recall, F1, and PR-AUC. If `scikit-learn` is installed (`python3 -m pip install -e ".[benchmark]"`), a decision tree is included as well.
+
 From Python:
 
 ```python
@@ -54,6 +68,7 @@ config = GenerationConfig(
     fabricated_timing_rate=0.07,
     navigation_anomaly_rate=0.08,
     gps_clustering_rate=0.06,
+    difficulty=1.0,
 )
 dataset = SurveyForge(config).generate_and_save("output")
 
@@ -86,10 +101,11 @@ Set these fields on `GenerationConfig` (each is a probability between 0 and 1):
 Other useful controls:
 
 - `n_interviews`, `n_enumerators`, `seed`
+- `difficulty` (default `1.0`): `1.0` keeps the current issue severity; lower values in `(0, 1]` make speeding, fabricated timing, GPS clustering, and navigation anomalies subtler
 - `fieldwork_start`, `fieldwork_days`
 - `write_csv`, `write_parquet`
 
-Set a rate to `0.0` to disable that issue. Set all five to `0.0` to generate a clean baseline dataset.
+Set a rate to `0.0` to disable that issue. Set all five to `0.0` to generate a clean baseline dataset. Existing call sites that omit `difficulty` keep the v0.2 behavior.
 
 ## How issues are injected
 
@@ -165,6 +181,7 @@ src/survey_forge/
 examples/
   generate_sample.py
   validate_sample.py
+  baseline_benchmark.py
 ```
 
 ## Tests
@@ -173,6 +190,8 @@ examples/
 python3 -m pip install -e ".[dev]"
 python3 -m pytest
 ```
+
+GitHub Actions runs the same pytest suite on push and pull request.
 
 ## Citation
 
@@ -184,6 +203,6 @@ If you use Survey Forge in research, a report, or a software project, please cit
   title = {Survey Forge: Synthetic Survey Paradata Generator with Controllable Quality-Issue Labels},
   year = {2026},
   url = {https://github.com/frankmeyo1738-creator/survey-forge},
-  version = {0.2.0}
+  version = {0.3.0}
 }
 ```

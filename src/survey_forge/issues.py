@@ -20,7 +20,16 @@ def _asked(interview: InterviewRecord) -> List[QuestionRecord]:
     return interview.asked_questions()
 
 
-def apply_speeding(interview: InterviewRecord, rng: np.random.Generator) -> None:
+def _lerp(extreme: float, subtle: float, difficulty: float) -> float:
+    """Interpolate from the current extreme value (difficulty=1) toward a subtler one."""
+    return extreme + (1.0 - difficulty) * (subtle - extreme)
+
+
+def apply_speeding(
+    interview: InterviewRecord,
+    rng: np.random.Generator,
+    difficulty: float = 1.0,
+) -> None:
     """Compress a contiguous block of asked questions to implausible times.
 
     Speeding is applied to a middle or late stretch of the interview, which
@@ -39,8 +48,13 @@ def apply_speeding(interview: InterviewRecord, rng: np.random.Generator) -> None
     for row in block:
         question = QUESTION_BY_ID[row.question_id]
         # Well below the plausible floor, but not identically zero.
-        ceiling = max(0.6, question.min_plausible_sec * 0.45)
-        row.time_spent_sec = round(float(rng.uniform(0.4, ceiling)), 2)
+        # Lower difficulty raises both ends of the speeding window.
+        extreme_ceiling = max(0.6, question.min_plausible_sec * 0.45)
+        subtle_ceiling = max(extreme_ceiling + 0.35, question.min_plausible_sec * 0.92)
+        ceiling = _lerp(extreme_ceiling, subtle_ceiling, difficulty)
+        floor = _lerp(0.4, min(ceiling - 0.15, question.min_plausible_sec * 0.55), difficulty)
+        floor = min(floor, ceiling - 0.05)
+        row.time_spent_sec = round(float(rng.uniform(floor, ceiling)), 2)
         row.is_speeding = True
         row.n_backs = 0
         row.n_changes = 0
@@ -88,6 +102,7 @@ def apply_fabricated_timing(
     interview: InterviewRecord,
     rng: np.random.Generator,
     pattern: Optional[str] = None,
+    difficulty: float = 1.0,
 ) -> str:
     """Make timing look filled-in after the interview rather than observed.
 
@@ -112,8 +127,9 @@ def apply_fabricated_timing(
     if pattern == "too_regular":
         # Fabricators often type a round number such as 10 or 15 seconds.
         fill = float(rng.choice([8.0, 10.0, 12.0, 15.0]))
+        jitter_half = _lerp(0.15, 2.0, difficulty)
         for row in editable:
-            jitter = float(rng.uniform(-0.15, 0.15))
+            jitter = float(rng.uniform(-jitter_half, jitter_half))
             row.time_spent_sec = round(fill + jitter, 2)
             row.is_fabricated_timing = True
         asked_sum = sum(q.time_spent_sec for q in asked)
@@ -124,16 +140,23 @@ def apply_fabricated_timing(
         asked_sum = sum(q.time_spent_sec for q in asked)
         # Reported interview length is far from the item-time total.
         if rng.random() < 0.5:
-            interview.total_duration_sec = round(asked_sum * float(rng.uniform(0.35, 0.55)), 2)
+            low = _lerp(0.35, 0.78, difficulty)
+            high = _lerp(0.55, 0.90, difficulty)
+            interview.total_duration_sec = round(asked_sum * float(rng.uniform(low, high)), 2)
         else:
-            interview.total_duration_sec = round(asked_sum * float(rng.uniform(1.7, 2.4)) + 80.0, 2)
+            low = _lerp(1.7, 1.12, difficulty)
+            high = _lerp(2.4, 1.28, difficulty)
+            extra = _lerp(80.0, 20.0, difficulty)
+            interview.total_duration_sec = round(asked_sum * float(rng.uniform(low, high)) + extra, 2)
         interview.end_timestamp = interview.start_timestamp + timedelta(seconds=interview.total_duration_sec)
         for row in asked:
             row.is_fabricated_timing = True
 
     else:  # timestamp_mismatch
         # Duration field looks plausible, but the clock times do not support it.
-        drift = float(rng.choice([-1.0, 1.0]) * rng.uniform(90.0, 240.0))
+        drift_low = _lerp(90.0, 25.0, difficulty)
+        drift_high = _lerp(240.0, 70.0, difficulty)
+        drift = float(rng.choice([-1.0, 1.0]) * rng.uniform(drift_low, drift_high))
         interview.end_timestamp = interview.start_timestamp + timedelta(
             seconds=interview.total_duration_sec + drift
         )
@@ -144,7 +167,11 @@ def apply_fabricated_timing(
     return pattern
 
 
-def apply_navigation_anomaly(interview: InterviewRecord, rng: np.random.Generator) -> None:
+def apply_navigation_anomaly(
+    interview: InterviewRecord,
+    rng: np.random.Generator,
+    difficulty: float = 1.0,
+) -> None:
     """Add excessive backs, skips, or edits on a handful of asked items."""
     asked = _asked(interview)
     if len(asked) < 3:
@@ -166,6 +193,11 @@ def apply_navigation_anomaly(interview: InterviewRecord, rng: np.random.Generato
             row.n_backs = int(rng.integers(2, 5))
             row.n_skips = int(rng.integers(1, 3))
             row.n_changes = int(rng.integers(2, 5))
+        if difficulty < 1.0:
+            # Keep the same RNG draws, then shrink counts toward milder anomalies.
+            row.n_backs = max(1, int(round(row.n_backs * _lerp(1.0, 0.45, difficulty)))) if row.n_backs else 0
+            row.n_skips = max(1, int(round(row.n_skips * _lerp(1.0, 0.50, difficulty)))) if row.n_skips else 0
+            row.n_changes = max(1, int(round(row.n_changes * _lerp(1.0, 0.45, difficulty)))) if row.n_changes else 0
         row.is_navigation_anomaly = True
         # Chaotic navigation inflates item time even when answers look ordinary.
         extra = 4.0 * row.n_backs + 2.5 * row.n_skips + 2.0 * row.n_changes
@@ -178,6 +210,7 @@ def apply_gps_clustering(
     interview: InterviewRecord,
     enumerator: EnumeratorProfile,
     rng: np.random.Generator,
+    difficulty: float = 1.0,
 ) -> None:
     """Snap interview GPS to an enumerator-specific depot with tiny jitter.
 
@@ -185,6 +218,8 @@ def apply_gps_clustering(
     Clustered interviews look as if the enumerator reused one office or home
     location instead of capturing GPS at the dwelling.
     """
-    interview.gps_lat = round(float(enumerator.depot_lat + rng.normal(0.0, 0.00004)), 6)
-    interview.gps_lon = round(float(enumerator.depot_lon + rng.normal(0.0, 0.00004)), 6)
+    # difficulty=1 keeps the current tight depot jitter; lower values spread GPS out.
+    sigma = _lerp(0.00004, 0.0016, difficulty)
+    interview.gps_lat = round(float(enumerator.depot_lat + rng.normal(0.0, sigma)), 6)
+    interview.gps_lon = round(float(enumerator.depot_lon + rng.normal(0.0, sigma)), 6)
     interview.has_gps_clustering = True

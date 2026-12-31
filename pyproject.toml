@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "survey-forge"
-version = "0.2.0"
+version = "0.3.0"
 description = "Synthetic survey paradata generator for research on survey data quality detection"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "Survey Forge" }]
+authors = [{ name = "Frank Meyo", email = "frankmeyo1738@gmail.com" }]
 keywords = ["survey", "paradata", "synthetic-data", "data-quality"]
 dependencies = [
     "numpy>=1.23",
@@ -19,9 +19,14 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+benchmark = ["scikit-learn>=1.0"]
 
 [project.urls]
-Homepage = "https://github.com/example/survey-forge"
+Homepage = "https://github.com/frankmeyo1738-creator/survey-forge"
+Repository = "https://github.com/frankmeyo1738-creator/survey-forge"
+
+[project.scripts]
+survey-forge = "survey_forge.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
