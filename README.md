@@ -173,3 +173,17 @@ examples/
 python3 -m pip install -e ".[dev]"
 python3 -m pytest
 ```
+
+## Citation
+
+If you use Survey Forge in research, a report, or a software project, please cite:
+
+```bibtex
+@software{meyo2026surveyforge,
+  author = {Meyo, Frank},
+  title = {Survey Forge: Synthetic Survey Paradata Generator with Controllable Quality-Issue Labels},
+  year = {2026},
+  url = {https://github.com/frankmeyo1738-creator/survey-forge},
+  version = {0.2.0}
+}
+```
